@@ -12,7 +12,6 @@ load_dotenv(ROOT / ".env")
 
 DEFAULT_MODELS = {
     "gemini": "gemini-3.5-flash",
-    "anthropic": "claude-opus-5-5",
     "offline": "cache-only",
 }
 

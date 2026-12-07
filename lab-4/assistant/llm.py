@@ -3,7 +3,7 @@
 Ключові рішення:
 * Кожен виклик повертає Pydantic-модель: відповідь моделі валідується схемою,
   а не парситься регулярками з тексту.
-* Провайдер змінюється однією змінною середовища (gemini / anthropic / offline).
+* Провайдер змінюється однією змінною середовища (gemini / offline).
 * Відповіді кешуються на диску за хешем (провайдер, модель, промпт, схема):
   повторний запуск ноутбука не витрачає квоту і дає той самий результат.
   Режим `offline` працює тільки з кешу, тож демо відтворюється без ключа.
@@ -57,7 +57,7 @@ class LLMClient:
         system = system.replace("{language}", self.language)
         schema_json = json.dumps(schema.model_json_schema(), sort_keys=True, ensure_ascii=False)
         # Ключ не залежить від провайдера: так режим offline може відтворити відповіді,
-        # отримані раніше від Gemini/Claude. Щоб перепитати іншу модель, use_cache=False.
+        # отримані раніше від Gemini. Щоб перепитати модель, use_cache=False.
         key = _hash([system, user, schema_json])
 
         cached = self._cache_get(key)
@@ -68,7 +68,7 @@ class LLMClient:
         if self.provider == "offline":
             raise LLMError(
                 f"[{task}] У кеші немає відповіді для цього запиту, а провайдер 'offline' "
-                "не звертається до API. Задайте LLM_PROVIDER=gemini або anthropic і ключ у .env."
+                "не звертається до API. Задайте LLM_PROVIDER=gemini і GEMINI_API_KEY у .env."
             )
 
         last_err: Exception | None = None
@@ -103,8 +103,6 @@ class LLMClient:
     def _call(self, system: str, user: str, schema: type[BaseModel]) -> str:
         if self.provider == "gemini":
             return self._call_gemini(system, user, schema)
-        if self.provider == "anthropic":
-            return self._call_anthropic(system, user, schema)
         raise LLMError(f"Невідомий провайдер: {self.provider}")
 
     def _call_gemini(self, system: str, user: str, schema: type[BaseModel]) -> str:
@@ -130,29 +128,6 @@ class LLMClient:
         if not resp.text:
             raise RuntimeError(f"Порожня відповідь Gemini: {resp.prompt_feedback or resp.candidates}")
         return resp.text
-
-    def _call_anthropic(self, system: str, user: str, schema: type[BaseModel]) -> str:
-        import anthropic
-
-        if self._client is None:
-            self._client = anthropic.Anthropic()  # ключ з ANTHROPIC_API_KEY
-        try:
-            resp = self._client.messages.parse(
-                model=self.model,
-                max_tokens=16000,
-                system=system,
-                messages=[{"role": "user", "content": user}],
-                output_format=schema,
-            )
-        except anthropic.AuthenticationError as e:
-            raise LLMError(f"Невірний або відсутній ANTHROPIC_API_KEY: {e}") from e
-        except anthropic.BadRequestError as e:
-            raise LLMError(f"Запит відхилено API: {e}") from e
-        if resp.stop_reason == "refusal":
-            raise LLMError("Модель відмовилася відповідати на запит (stop_reason=refusal).")
-        if resp.stop_reason == "max_tokens":
-            raise RuntimeError("Відповідь обрізана по max_tokens")
-        return resp.parsed_output.model_dump_json()
 
     # ------------------------------------------------------------ cache & log
     def _cache_get(self, key: str) -> str | None:

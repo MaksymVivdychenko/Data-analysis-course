@@ -165,7 +165,25 @@ class HypothesesResult:
         return "\n".join(md)
 
     def facts_frame(self) -> pd.DataFrame:
-        return pd.DataFrame(self.facts)
+        return facts_table(self.facts)
+
+
+def facts_table(facts: list[dict]) -> pd.DataFrame:
+    """Компактний вигляд fact sheet для людини: лише порівняння сегментів з рештою і тільки ті колонки,
+    за якими перевіряють гіпотези. Моделі й далі передається повний fact sheet (усі типи фактів)."""
+    seg = pd.DataFrame([f for f in facts if f["type"] == "segment_rate"])
+    out = pd.DataFrame({
+        "id": seg["id"],
+        "метрика": seg["metric"],
+        "розріз": seg["dimension"],
+        "сегмент": seg["segment"],
+        "користувачів": seg["n_users"].astype(int),
+        "сегмент, %": (seg["value"] * 100).round(1),
+        "решта, %": (seg["rest_value"] * 100).round(1),
+        "різниця, п.п.": seg["diff_pp"].round(1),
+        "p-value": seg["p_value"].map(lambda p: "< 0.0001" if p < 0.0001 else f"{p:.4f}"),
+    })
+    return out.set_index("id")
 
 
 def suggest_hypotheses(mart: pd.DataFrame, tables: dict, llm: LLMClient, n: int = 7, context: str = "") -> HypothesesResult:

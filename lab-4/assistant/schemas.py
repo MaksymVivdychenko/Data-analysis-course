@@ -1,7 +1,7 @@
 """Схеми структурованих відповідей LLM (Pydantic → JSON Schema).
 
-Схеми навмисно пласкі (рядки, числа, списки об'єктів, enum через Literal): так
-вони однаково підтримуються і Gemini, і Claude.
+Схеми навмисно пласкі (рядки, числа, списки об'єктів, enum через Literal): такі
+схеми надійно підтримує response_schema у Gemini API.
 """
 from __future__ import annotations
 

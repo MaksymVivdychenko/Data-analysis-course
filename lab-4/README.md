@@ -38,18 +38,28 @@ copy .env.example .env      # і впишіть ключ у .env
 
 ### API-ключ
 
-Підтримуються два провайдери, обирається змінною `LLM_PROVIDER` у `.env`:
+Асистент працює з Gemini API. Режим обирається змінною `LLM_PROVIDER` у `.env`:
 
-| Провайдер | Як отримати ключ | Змінна | Модель за замовчуванням |
+| Режим | Як отримати ключ | Змінна | Модель за замовчуванням |
 |---|---|---|---|
-| `gemini` (рекомендовано, безкоштовно) | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) → *Create API key* | `GEMINI_API_KEY` | `gemini-3.5-flash` |
-| `anthropic` | [platform.claude.com](https://platform.claude.com/settings/keys) → *API keys* (потрібен баланс) | `ANTHROPIC_API_KEY` | `claude-opus-5-5` |
-| `offline` | ключ не потрібен | — | тільки відповіді з кешу `.llm_cache/` |
+| `gemini` (безкоштовно) | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) → *Create API key* | `GEMINI_API_KEY` | `gemini-3.5-flash` |
+| `offline` | ключ не потрібен | — | тільки відповіді, раніше збережені в локальному кеші `.llm_cache/` |
 
 Модель можна змінити через `LLM_MODEL`. Безкоштовний рівень Gemini має денні ліміти запитів на модель
 (для `gemini-2.5-flash` — 20 на добу). У разі 429 асистент одразу пише, що квоту вичерпано. Повний прогін
-`demo.ipynb` робить близько 14 викликів, а повторні запуски беруться з кешу безкоштовно. Кеш `.llm_cache/` лежить у репозиторії, тож з `LLM_PROVIDER=offline`
-демо відтворюється без ключа і без витрат.
+`demo.ipynb` робить 11 викликів; відповіді зберігаються в локальний кеш `.llm_cache/`, тож повторні запуски
+безкоштовні і можуть працювати з `LLM_PROVIDER=offline`.
+
+### Перевірка, що ключ працює
+
+```powershell
+python -m assistant ping
+```
+
+Команда робить один мінімальний запит до моделі (кілька токенів, без кешу) і друкує провайдера, модель,
+відповідь і час відповіді. Цього досить, щоб показати, що інтеграція з API працює. Платних токенів у автора немає,
+тому повний прогін `demo.ipynb` зроблено один раз на безкоштовному рівні Gemini, і ноутбук збережено разом
+з результатами: їх видно одразу після відкриття, без нових запитів.
 
 ### Jupyter
 
@@ -79,15 +89,6 @@ r = a.explain("trial_rate", "2026-06-01:2026-06-30", "2026-05-01:2026-05-31")
 print(r.to_markdown()); r.plot()
 ```
 
-### Тести (без LLM)
-
-```powershell
-python -m unittest discover -s tests -v
-```
-
-Тести покривають: вітрину, суми декомпозицій (сума ефектів = загальна Δ), блокування небезпечного коду,
-самовиправлення NL→Pandas, відмову на нелогічні питання, fact-check, порожній датафрейм, режим offline.
-
 ## Датасет
 
 Дані з ЛР2, очищені там же: застосунок з освітнім контентом за підпискою, 2026-01-01 … 2026-08-06.
@@ -101,7 +102,7 @@ python -m unittest discover -s tests -v
 
 ## Демонстрація: що знаходить асистент
 
-Повний прогін із виводами — у [`demo.ipynb`](demo.ipynb). Ключові результати на цих даних:
+Приклади використання всіх функцій із результатами (код, таблиці, текст моделі, графіки) — у [`demo.ipynb`](demo.ipynb). Ключові результати на цих даних:
 
 - **Аномалія:** у червні реєстрації майже подвоїлися (440 → 830), а частка тих, хто почав trial за 14 днів,
   впала з 22.0% до 9.5% (−12.5 п.п.). Декомпозиція показує, що падіння **широке**: 100% каналів рухаються вниз,
@@ -112,27 +113,12 @@ python -m unittest discover -s tests -v
 - **Fact-check:** у навмисно зіпсованому тексті «виручка скоротилася на 37%» число 37 позначено як
   непідтверджене (реальне падіння становить 20.8%).
 
-
-### Скріншоти (прогін на `gemini-3.5-flash`)
-
-| Функція | Скріншот |
-|---|---|
-| 1. Auto-EDA таблиці `users` | [docs/1_eda_users.png](docs/1_eda_users.png) |
-| 2. Гіпотези з id фактів і статусом перевірки | [docs/2_hypotheses.png](docs/2_hypotheses.png) |
-| 3. NL → Pandas: інтерпретація, код, результат, repair-цикл | [docs/3_nl2pandas.png](docs/3_nl2pandas.png) |
-| 4. Пояснення падіння trial rate (декомпозиція + висновок LLM) | [docs/4_anomaly_trial_rate.png](docs/4_anomaly_trial_rate.png) |
-| 5. Executive summary | [docs/5_executive_summary.png](docs/5_executive_summary.png) |
-
-![Пояснення аномалії](docs/4_anomaly_trial_rate.png)
-
-Скріншоти генерує `python tools/screenshots.py` з виводів `demo.ipynb` (потрібен Chrome або Edge).
-
 ## Архітектура
 
 ```
 assistant/
   config.py      налаштування з .env
-  llm.py         LLMClient: Gemini / Claude / offline, JSON за схемою, ретраї, кеш, журнал
+  llm.py         LLMClient: Gemini / offline, JSON за схемою, ретраї, кеш, журнал
   schemas.py     Pydantic-схеми відповідей
   prompts.py     всі промпти (історія ітерацій у prompts.md)
   data.py        завантаження, user_mart, денні метрики
@@ -141,10 +127,9 @@ assistant/
   eda.py, hypotheses.py, nl2pandas.py, anomaly.py, summary.py   функції 1–5
   __init__.py    фасад Assistant
   __main__.py    CLI
-tests/           офлайн-тести
-tools/build_notebook.py   генератор demo.ipynb
-tools/screenshots.py      скріншоти результатів у docs/
-docs/                     скріншоти
+data/            CSV-таблиці датасету
+demo.ipynb       демонстрація всіх функцій із збереженими результатами
+prompts.md       документація промптів
 ```
 
 Потік даних однаковий для всіх функцій: **Pandas → JSON з фактами → LLM (структурований вихід) → валідація
@@ -153,7 +138,7 @@ docs/                     скріншоти
 ## Технології
 
 Python 3.13 · pandas · numpy · matplotlib · pydantic (схеми структурованого виходу) · google-genai (Gemini API) ·
-anthropic (Claude API) · python-dotenv · Jupyter · tabulate.
+python-dotenv · Jupyter · tabulate.
 
 ## Обмеження
 

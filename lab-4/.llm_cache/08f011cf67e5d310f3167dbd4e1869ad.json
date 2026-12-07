@@ -1,1 +1,0 @@
-{"feasible":false,"reason_if_not_feasible":"У наявних датасетах (users, events, subscriptions, user_mart) відсутні дані про погоду.","interpretation":"Спроба з'ясувати погодні умови в Києві у день, коли було зафіксовано найбільшу кількість реєстрацій користувачів.","assumptions":[],"code":"","result_description":""}

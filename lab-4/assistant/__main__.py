@@ -7,6 +7,7 @@
   python -m assistant explain trial_rate --current 2026-06-01:2026-06-30 --baseline 2026-05-01:2026-05-31
   python -m assistant summary --current 2026-06-01:2026-06-30 --baseline 2026-05-01:2026-05-31
   python -m assistant eda path/to/any.csv      # EDA для довільного CSV
+  python -m assistant ping                     # один мінімальний запит: перевірка ключа і моделі
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ def main(argv=None) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(prog="python -m assistant", description="AI-асистент продуктового аналітика")
     p.add_argument("--data", default=None, help="папка з users/events/subscriptions_cleaned.csv")
-    p.add_argument("--provider", default=None, help="gemini | anthropic | offline (за замовчуванням з .env)")
+    p.add_argument("--provider", default=None, help="gemini | offline (за замовчуванням з .env)")
     p.add_argument("--no-cache", action="store_true", help="не використовувати кеш відповідей LLM")
     p.add_argument("--out", default=None, help="зберегти Markdown-звіт у файл")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -46,7 +47,11 @@ def main(argv=None) -> int:
     s.add_argument("--current", required=True)
     s.add_argument("--baseline", required=True)
 
+    sub.add_parser("ping", help="один мінімальний запит до LLM: перевірити, що ключ і модель працюють")
+
     args = p.parse_args(argv)
+    if args.cmd == "ping":
+        return _ping(args.provider)
 
     from . import Assistant, LLMClient, LLMError, auto_eda
 
@@ -76,6 +81,31 @@ def main(argv=None) -> int:
     print(md)
     if args.out:
         Path(args.out).write_text(md, encoding="utf-8")
+    return 0
+
+
+def _ping(provider) -> int:
+    """Найпростіший виклик моделі (без кешу): кілька токенів, не витрачає помітної квоти."""
+    import time
+
+    from pydantic import BaseModel
+
+    from . import LLMClient, LLMError
+
+    class Pong(BaseModel):
+        reply: str
+
+    llm = LLMClient(provider=provider, use_cache=False)
+    print(f"Провайдер: {llm.provider}, модель: {llm.model}")
+    t0 = time.perf_counter()
+    try:
+        r = llm.structured(system="Answer in {language}, in at most five words.",
+                           user="Confirm that you are working.", schema=Pong, task="ping")
+    except LLMError as err:
+        print(f"Помилка: {err}", file=sys.stderr)
+        return 1
+    print(f"Відповідь моделі: {r.reply}")
+    print(f"Час відповіді: {time.perf_counter() - t0:.1f} с. Ключ і модель працюють.")
     return 0
 
 
