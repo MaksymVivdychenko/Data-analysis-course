@@ -1,5 +1,5 @@
 # У репозиторії лишається тільки: код асистента, дані, demo.ipynb,
-# а також README.md, prompts.md, requirements.txt і .env.example (потрібні за завданням і для запуску).
+# а також README.md (зі скріншотами docs/), prompts.md, requirements.txt і .env.example (потрібні за завданням і для запуску).
 # Усе інше в папці lab-4 ігнорується.
 /*
 !/.gitignore
@@ -10,6 +10,7 @@
 !/prompts.md
 !/requirements.txt
 !/.env.example
+!/docs/
 
 # службові файли Python усередині дозволених папок
 __pycache__/

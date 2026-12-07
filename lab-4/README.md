@@ -113,6 +113,18 @@ print(r.to_markdown()); r.plot()
 - **Fact-check:** у навмисно зіпсованому тексті «виручка скоротилася на 37%» число 37 позначено як
   непідтверджене (реальне падіння становить 20.8%).
 
+### Скріншоти (прогін на `gemini-3.5-flash`)
+
+| Функція | Скріншот |
+|---|---|
+| 1. Auto-EDA таблиці `users` | [docs/1_eda_users.png](docs/1_eda_users.png) |
+| 2. Гіпотези з id фактів і статусом перевірки | [docs/2_hypotheses.png](docs/2_hypotheses.png) |
+| 3. NL → Pandas: інтерпретація, код, результат | [docs/3_nl2pandas.png](docs/3_nl2pandas.png) |
+| 4. Пояснення падіння trial rate (декомпозиція + висновок LLM) | [docs/4_anomaly_trial_rate.png](docs/4_anomaly_trial_rate.png) |
+| 5. Executive summary | [docs/5_executive_summary.png](docs/5_executive_summary.png) |
+
+![Пояснення аномалії](docs/4_anomaly_trial_rate.png)
+
 ## Архітектура
 
 ```
@@ -130,6 +142,7 @@ assistant/
 data/            CSV-таблиці датасету
 demo.ipynb       демонстрація всіх функцій із збереженими результатами
 prompts.md       документація промптів
+docs/            скріншоти результатів
 ```
 
 Потік даних однаковий для всіх функцій: **Pandas → JSON з фактами → LLM (структурований вихід) → валідація
